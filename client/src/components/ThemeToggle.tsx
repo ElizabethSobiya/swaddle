@@ -1,22 +1,32 @@
-import { themeIcons, themeLabels, useTheme } from '../lib/theme';
+import { Monitor, Moon, Sun } from 'lucide-react';
 
-export function ThemeToggle({ className = '' }: { className?: string }) {
+import { Button } from '@/components/ui/button';
+import { themeLabels, useTheme, type ThemePreference } from '@/lib/theme';
+
+const icons: Record<ThemePreference, typeof Sun> = {
+  light: Sun,
+  dark: Moon,
+  system: Monitor,
+};
+
+export function ThemeToggle({ className }: { className?: string }) {
   const { theme, resolvedTheme, cycleTheme } = useTheme();
   const description =
     theme === 'system' ? `System (${resolvedTheme})` : themeLabels[theme];
+  const Icon = icons[theme];
 
   return (
-    <button
+    <Button
       type="button"
+      variant="outline"
+      size="sm"
       onClick={cycleTheme}
       title={`Theme: ${description}`}
       aria-label={`Theme: ${description}. Activate to change.`}
-      className={`flex shrink-0 items-center gap-2 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 transition hover:bg-stone-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white ${className}`}
+      className={className}
     >
-      <span aria-hidden="true" className="text-sm leading-none">
-        {themeIcons[theme]}
-      </span>
+      <Icon aria-hidden="true" className="h-4 w-4" />
       {themeLabels[theme]}
-    </button>
+    </Button>
   );
 }

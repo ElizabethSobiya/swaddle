@@ -60,7 +60,7 @@ PRODUCTS = [
         ["teething", "gums", "otc"],
     ),
     (
-        "Infant Fever Reducer — Clinician-Guided Use",
+        "Clinician-Guided Infant Fever Reducer",
         "pharmacy",
         2,
         24,
@@ -96,7 +96,7 @@ PRODUCTS = [
     ),
     # General everyday supplies.
     (
-        "Newborn Sensitive Diapers — 40 Pack",
+        "Newborn Sensitive Diapers, 40 Pack",
         "supplies",
         0,
         4,
@@ -104,7 +104,7 @@ PRODUCTS = [
         ["diapering", "hypoallergenic"],
     ),
     (
-        "Fragrance-Free Baby Wipes — 72 Pack",
+        "Fragrance-Free Baby Wipes, 72 Pack",
         "supplies",
         0,
         36,
@@ -232,7 +232,7 @@ CONTENT_ITEMS = [
         24,
         {
             "provider": "youtube",
-            "channel": "CoComelon — Nina's Familia",
+            "channel": "CoComelon Nina's Familia",
             "topic": "vehicles and environments",
         },
     ),
@@ -527,11 +527,11 @@ def seed() -> None:
         )
 
         clinicians = [
-            "Dr. Asha Menon — Neonatology",
-            "Dr. Rahul Iyer — General Pediatrics",
-            "Dr. Meera Shah — Pediatric Nutrition",
-            "Dr. Nikhil Rao — Pediatric Allergy",
-            "Dr. Kavya Patel — Developmental Pediatrics",
+            "Dr. Asha Menon, Neonatology",
+            "Dr. Rahul Iyer, General Pediatrics",
+            "Dr. Meera Shah, Pediatric Nutrition",
+            "Dr. Nikhil Rao, Pediatric Allergy",
+            "Dr. Kavya Patel, Developmental Pediatrics",
         ]
         slot_times = [
             (1, 9, 0),

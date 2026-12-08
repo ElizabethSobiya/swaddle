@@ -1,39 +1,90 @@
 import { useState, type FormEvent } from 'react';
+import { Camera, CircleCheck, Flag, ScanLine, Upload, X } from 'lucide-react';
+
 import type {
   BabyProfile,
   PrescriptionExtraction,
   PrescriptionStatus,
 } from '@swaddle/types';
-import { ErrorState, LoadingState, PageHeader } from '../components/UI';
-import { extractPrescription, reviewPrescription } from '../lib/api';
 
-const badge: Record<PrescriptionStatus, string> = {
-  pending_review:
-    'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200',
-  reviewed:
-    'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200',
-  flagged: 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200',
+import { Callout, HelpPanel, StepGuide } from '@/components/Guide';
+import { ErrorState, PageHeader } from '@/components/UI';
+import { VoiceInput } from '@/components/VoiceInput';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Textarea } from '@/components/ui/textarea';
+import { cn } from '@/lib/utils';
+import { extractPrescription, reviewPrescription } from '@/lib/api';
+
+const statusLook: Record<
+  PrescriptionStatus,
+  { label: string; className: string }
+> = {
+  pending_review: {
+    label: 'Waiting for a pharmacist',
+    className:
+      'bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200',
+  },
+  reviewed: {
+    label: 'Checked by a pharmacist',
+    className:
+      'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200',
+  },
+  flagged: {
+    label: 'Flagged for a second look',
+    className:
+      'bg-rose-100 text-rose-900 dark:bg-rose-950/60 dark:text-rose-200',
+  },
 };
+
+const steps = [
+  {
+    title: 'Photograph the slip',
+    detail:
+      'Lay it flat in good light and fill the frame. A phone photo is fine.',
+  },
+  {
+    title: 'We type out the text',
+    detail:
+      'Medicine names, dosage lines, and timing are pulled out and shown separately.',
+  },
+  {
+    title: 'A pharmacist confirms',
+    detail:
+      'Nothing counts as checked until a person marks it so. We never tell you a dose.',
+  },
+];
+
 export function PrescriptionsPage({ baby }: { baby: BabyProfile }) {
   const [file, setFile] = useState<File | null>(null);
   const [item, setItem] = useState<PrescriptionExtraction | null>(null);
   const [reviewer, setReviewer] = useState(false);
   const [note, setNote] = useState('');
+  const [dragging, setDragging] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  async function upload(e: FormEvent) {
-    e.preventDefault();
+
+  async function upload(event: FormEvent) {
+    event.preventDefault();
     if (!file) return;
     setLoading(true);
     setError('');
     try {
       setItem(await extractPrescription(baby.id, file));
-    } catch (r) {
-      setError(r instanceof Error ? r.message : 'Upload failed.');
+    } catch (reason) {
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : 'We could not read that file.',
+      );
     } finally {
       setLoading(false);
     }
   }
+
   async function review(status: 'reviewed' | 'flagged') {
     if (!item) return;
     setLoading(true);
@@ -41,162 +92,228 @@ export function PrescriptionsPage({ baby }: { baby: BabyProfile }) {
     try {
       await reviewPrescription(item.id, 2, status, note);
       setItem({ ...item, status });
-    } catch (r) {
-      setError(r instanceof Error ? r.message : 'Review failed.');
+    } catch (reason) {
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : 'We could not save that review.',
+      );
     } finally {
       setLoading(false);
     }
   }
+
   return (
     <>
-      <PageHeader eyebrow="Document assistant" title="Prescriptions">
-        Upload an image or PDF for text extraction and professional review.
+      <PageHeader
+        eyebrow="Prescriptions"
+        title="Turn a paper slip into clear text"
+      >
+        Handwriting on a prescription is hard to read and easy to get wrong.
+        Photograph it here and a pharmacist checks what we typed out.
       </PageHeader>
-      <div className="mb-5 flex justify-end">
-        <label className="flex items-center gap-3 text-sm font-semibold">
-          <span>Reviewer view</span>
-          <input
-            type="checkbox"
-            checked={reviewer}
-            onChange={(e) => setReviewer(e.target.checked)}
-            className="h-5 w-5 accent-teal-600"
-          />
-        </label>
-      </div>
+
+      <StepGuide steps={steps} className="mb-6" />
+
       <form
         onSubmit={upload}
-        onDragOver={(event) => event.preventDefault()}
+        onDragOver={(event) => {
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
         onDrop={(event) => {
           event.preventDefault();
+          setDragging(false);
           setFile(event.dataTransfer.files?.[0] ?? null);
         }}
-        className="rounded-3xl border-2 border-dashed border-stone-300 bg-white p-8 text-center dark:border-slate-700 dark:bg-slate-900"
+        className={cn(
+          'rounded-lg border-2 border-dashed bg-card p-8 text-center transition',
+          dragging ? 'border-primary bg-accent' : 'border-border',
+        )}
       >
-        <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-teal-50 text-teal-700 dark:bg-teal-950 dark:text-teal-300">
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            className="h-7 w-7"
-          >
-            <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5" />
-            <path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" />
-          </svg>
+        <span className="mx-auto grid h-14 w-14 place-items-center rounded-md bg-accent text-accent-foreground">
+          <Camera aria-hidden="true" className="h-7 w-7" />
         </span>
-        <p className="mt-4 font-bold">Drop in a prescription image or PDF</p>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          The result always requires pharmacist or doctor review.
+        <p className="mt-4 text-lg font-bold">
+          Take a photo of {baby.name}’s prescription
         </p>
+        <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
+          Or drop in a picture or PDF you already have. Clearer photos give
+          better results, but a pharmacist checks it either way.
+        </p>
+
+        {/* `capture` opens the camera directly on a phone instead of a file browser. */}
         <input
           id="prescription-file"
           required
           type="file"
           accept="image/*,.pdf"
-          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+          capture="environment"
+          onChange={(event) => setFile(event.target.files?.[0] ?? null)}
           className="sr-only"
         />
-        <label
-          htmlFor="prescription-file"
-          className="mt-5 inline-flex cursor-pointer items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-5 py-3 text-sm font-bold text-teal-800 transition hover:border-teal-300 hover:bg-teal-100 focus-within:ring-2 focus-within:ring-teal-200 dark:border-teal-800 dark:bg-teal-950 dark:text-teal-200 dark:hover:border-teal-700 dark:hover:bg-teal-900 dark:focus-within:ring-teal-800"
-        >
-          <span aria-hidden="true">＋</span>
-          {file ? 'Browse another file' : 'Browse files'}
-        </label>
+        <Button asChild variant="outline" size="lg" className="mt-5 gap-2">
+          <label htmlFor="prescription-file" className="cursor-pointer">
+            <Upload aria-hidden="true" className="h-4 w-4" />
+            {file ? 'Choose a different file' : 'Take photo or choose file'}
+          </label>
+        </Button>
+
         {file && (
-          <div className="mx-auto mt-4 flex max-w-md items-center justify-between gap-3 rounded-xl bg-stone-50 px-4 py-3 text-left dark:bg-slate-800">
+          <div className="mx-auto mt-4 flex max-w-md items-center justify-between gap-3 rounded-md bg-secondary px-4 py-3 text-left">
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-200">
-                {file.name}
-              </p>
-              <p className="text-xs text-slate-400 dark:text-slate-500">
+              <p className="truncate text-sm font-semibold">{file.name}</p>
+              <p className="text-xs text-muted-foreground">
                 {(file.size / 1024 / 1024).toFixed(2)} MB
               </p>
             </div>
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon"
               onClick={() => setFile(null)}
-              aria-label="Remove selected file"
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-white hover:text-rose-600 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-rose-400"
+              aria-label="Remove the selected file"
             >
-              ×
-            </button>
+              <X aria-hidden="true" className="h-4 w-4" />
+            </Button>
           </div>
         )}
-        <button
+
+        <Button
+          type="submit"
+          size="lg"
           disabled={!file || loading}
-          className="mx-auto mt-7 block rounded-xl bg-teal-600 px-5 py-3 text-sm font-bold text-white disabled:opacity-40 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
+          className="mx-auto mt-7 gap-2"
         >
-          Extract text
-        </button>
+          <ScanLine aria-hidden="true" className="h-4 w-4" />
+          {loading ? 'Reading the slip' : 'Read this prescription'}
+        </Button>
       </form>
-      <div className="mt-6">
-        {loading && <LoadingState label="Processing prescription…" />}
-        {error && <ErrorState message={error} />}{' '}
+
+      <div className="mt-5 flex items-center justify-end">
+        <Button
+          type="button"
+          variant={reviewer ? 'secondary' : 'ghost'}
+          size="sm"
+          onClick={() => setReviewer((current) => !current)}
+          aria-pressed={reviewer}
+        >
+          {reviewer ? 'Hide pharmacist controls' : 'I am a pharmacist'}
+        </Button>
+      </div>
+
+      <div className="mt-4">
+        {loading && !item && (
+          <Card>
+            <CardContent className="space-y-3 p-6">
+              <p aria-live="polite" className="text-sm text-muted-foreground">
+                Reading the text off the image. This takes a few seconds.
+              </p>
+              <Skeleton className="h-6 w-1/3" />
+              <Skeleton className="h-20 w-full" />
+            </CardContent>
+          </Card>
+        )}
+
+        {error && <ErrorState message={error} />}
+
         {item && (
-          <section className="rounded-3xl border border-stone-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-display text-xl font-bold">
-                Extraction #{item.id}
-              </h2>
-              <span
-                className={`rounded-full px-3 py-1 text-xs font-bold ${badge[item.status]}`}
-              >
-                {item.status.replace('_', ' ')}
-              </span>
-            </div>
-            <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-              {item.aiDisclaimer}
-            </p>
-            <div className="mt-5 grid gap-5 sm:grid-cols-3">
-              <ExtractList title="Medicine names" items={item.medicineNames} />
-              <ExtractList title="Dosage text" items={item.dosageText} />
-              <ExtractList title="Frequency text" items={item.frequencyText} />
-            </div>
-            {reviewer && item.status === 'pending_review' && (
-              <div className="mt-6 border-t pt-5 dark:border-slate-800">
-                <textarea
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder="Required reviewer note"
-                  className="w-full rounded-xl border p-3 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
-                />
-                <div className="mt-3 flex gap-3">
-                  <button
-                    disabled={!note}
-                    type="button"
-                    onClick={() => review('reviewed')}
-                    className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-40 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
-                  >
-                    Mark reviewed
-                  </button>
-                  <button
-                    disabled={!note}
-                    type="button"
-                    onClick={() => review('flagged')}
-                    className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-40 dark:bg-rose-500 dark:text-slate-950 dark:hover:bg-rose-400"
-                  >
-                    Flag
-                  </button>
-                </div>
+          <Card>
+            <CardContent className="p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-display text-xl font-bold">
+                  What the slip says
+                </h2>
+                <Badge className={statusLook[item.status].className}>
+                  {statusLook[item.status].label}
+                </Badge>
               </div>
-            )}
-          </section>
+
+              <Callout tone="safety" className="mt-4">
+                {item.aiDisclaimer}
+              </Callout>
+
+              <div className="mt-5 grid gap-5 sm:grid-cols-3">
+                <ExtractList title="Medicines" items={item.medicineNames} />
+                <ExtractList title="How much" items={item.dosageText} />
+                <ExtractList title="How often" items={item.frequencyText} />
+              </div>
+
+              {reviewer && item.status === 'pending_review' && (
+                <div className="mt-6 border-t pt-5">
+                  <Label htmlFor="reviewer-note">
+                    Pharmacist note (required)
+                  </Label>
+                  <Textarea
+                    id="reviewer-note"
+                    value={note}
+                    onChange={(event) => setNote(event.target.value)}
+                    placeholder="What you checked, and anything the parent should know."
+                    className="mt-2"
+                  />
+                  <VoiceInput
+                    value={note}
+                    onChange={setNote}
+                    label="Dictate this note"
+                    className="mt-3"
+                  />
+                  <div className="mt-4 flex flex-wrap gap-3">
+                    <Button
+                      type="button"
+                      disabled={!note.trim() || loading}
+                      onClick={() => void review('reviewed')}
+                      className="gap-2 bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
+                    >
+                      <CircleCheck aria-hidden="true" className="h-4 w-4" />
+                      Looks correct
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      disabled={!note.trim() || loading}
+                      onClick={() => void review('flagged')}
+                      className="gap-2"
+                    >
+                      <Flag aria-hidden="true" className="h-4 w-4" />
+                      Flag a problem
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
         )}
       </div>
+
+      <HelpPanel
+        question="Why does a person have to check this?"
+        className="mt-6"
+      >
+        <p>
+          Text recognition misreads handwriting, and a wrong digit on a baby
+          medicine is dangerous. So the app types out what it sees and stops
+          there. It does not calculate doses, convert units, or tell you whether
+          a medicine suits your baby.
+        </p>
+        <p className="mt-3">
+          If the photo came out blurry, take another one in better light.
+          Shadows across the paper cause most of the misreads.
+        </p>
+      </HelpPanel>
     </>
   );
 }
+
 function ExtractList({ title, items }: { title: string; items: string[] }) {
   return (
     <div>
       <h3 className="text-sm font-bold">{title}</h3>
-      <ul className="mt-2 space-y-1 text-sm text-slate-600 dark:text-slate-300">
-        {items.length ? (
-          items.map((x) => <li key={x}>{x}</li>)
+      <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
+        {items.length > 0 ? (
+          items.map((entry) => <li key={entry}>{entry}</li>)
         ) : (
-          <li>None detected</li>
+          <li className="italic">Nothing readable here</li>
         )}
       </ul>
     </div>
