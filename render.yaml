@@ -1,0 +1,40 @@
+# Render blueprint for the free tier: the API container from server/Dockerfile
+# plus a managed Postgres. The client is a static build hosted separately
+# (see vercel.json and netlify.toml), so it is not part of this blueprint.
+databases:
+  - name: swaddle-db
+    databaseName: swaddle
+    user: swaddle
+    plan: free
+
+services:
+  - type: web
+    name: swaddle-api
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: ./server
+    healthCheckPath: /api/health/ready
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: swaddle-db
+          property: connectionString
+      # The free plan has no pre-deploy hook, so the container migrates and
+      # seeds on start instead.
+      - key: RUN_MIGRATIONS
+        value: "1"
+      - key: SEED_DEMO_DATA
+        value: "1"
+      # One worker fits the 512 MB free instance.
+      - key: WEB_CONCURRENCY
+        value: "1"
+      # Supplied in the dashboard: the deployed client's origin, an optional
+      # regex for its preview hostnames, and the OpenAI key.
+      - key: CORS_ORIGINS
+        sync: false
+      - key: CORS_ORIGIN_REGEX
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false

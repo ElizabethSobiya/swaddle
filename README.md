@@ -153,6 +153,9 @@ Railway through `server/railway.json`. Any Docker host works the same way.
 - runs `--proxy-headers` so client IPs and scheme survive the platform's proxy
 - runs migrations first when `RUN_MIGRATIONS=1`, for hosts without a pre-deploy
   hook; Railway leaves it at `0` and uses the `preDeployCommand` instead
+- seeds the demo dataset when `SEED_DEMO_DATA=1` and the database holds no
+  products, so restarts keep whatever bookings and uploads already exist;
+  `SEED_DEMO_DATA=force` resets the demo tables on every start
 - runs as the unprivileged `appuser`, and the image carries a Docker
   `HEALTHCHECK` against `/api/health`
 
@@ -190,10 +193,25 @@ Set these on the host; `.env.example` lists the full set with defaults.
 | `WEB_CONCURRENCY` | no | Uvicorn worker count (default `2`) |
 | `LOG_LEVEL` | no | Uvicorn log level (default `info`) |
 | `RUN_MIGRATIONS` | no | `1` to migrate on container start (default `0`) |
+| `SEED_DEMO_DATA` | no | `1` seeds an empty database, `force` reseeds every start (default `0`) |
 | `CLOUDINARY_URL` | no | prescription media storage |
 
 Keep `DB_POOL_SIZE` times `WEB_CONCURRENCY` under the connection limit of the
 Postgres plan.
+
+### Render free tier
+
+`render.yaml` is a blueprint for hosting the same container on Render's free
+plan: Blueprints → New Blueprint, point it at this repository, and it creates
+the web service and a free Postgres together. `DATABASE_URL` is wired from the
+database; `CORS_ORIGINS`, `CORS_ORIGIN_REGEX`, and `OPENAI_API_KEY` are marked
+`sync: false` and are supplied in the dashboard.
+
+The blueprint sets `RUN_MIGRATIONS=1` and `SEED_DEMO_DATA=1`, because the free
+plan has no pre-deploy hook, and `WEB_CONCURRENCY=1` to fit the 512 MB
+instance. Free instances sleep after 15 minutes of inactivity, so the first
+request after an idle period waits out a cold start, and a free Postgres
+instance is removed 30 days after creation.
 
 ## How We Used Codex & GPT-5.6
 
