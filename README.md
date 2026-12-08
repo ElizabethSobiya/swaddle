@@ -101,6 +101,49 @@ sudo apt-get install tesseract-ocr
 
 If the executable is unavailable, the extraction endpoint returns HTTP 503.
 
+## Deployment
+
+The API and the client are deployed separately: the FastAPI service and its
+Postgres database run on Render, and the built client is served by Netlify.
+
+| Piece | Host | Config |
+| --- | --- | --- |
+| API + Postgres | Render | `render.yaml`, `server/Dockerfile` |
+| Client | Netlify | `netlify.toml` |
+
+### API on Render
+
+`render.yaml` is a blueprint describing the Docker web service and a free
+Postgres instance. Point Render at the repository (Blueprints → New Blueprint)
+and it creates both. `DATABASE_URL` is wired from the database automatically;
+two values must be supplied in the Render dashboard:
+
+- `CORS_ORIGINS` — the Netlify origin, e.g. `https://swaddle-babycare.netlify.app`
+- `OPENAI_API_KEY` — optional; without it the AI features return errors while
+  age-based product and content browsing keep working
+
+The image installs `tesseract-ocr`, so prescription OCR works in the deployed
+service. On boot `server/docker-entrypoint.sh` applies migrations, then seeds
+demo data only when the `products` table is empty. Set `FORCE_RESEED=true` to
+reset the demo data on the next deploy.
+
+The free Render plan sleeps after 15 minutes of inactivity, so the first
+request after an idle period takes roughly 50 seconds.
+
+### Client on Netlify
+
+The client reads its API base URL from `VITE_API_URL` at build time, so the
+variable has to be set before building:
+
+```bash
+netlify env:set VITE_API_URL https://<render-service>.onrender.com
+npm run build --workspace @swaddle/client
+netlify deploy --prod --dir client/dist
+```
+
+Leaving `VITE_API_URL` unset makes the client call its own origin, which is
+what the Vite dev proxy relies on locally.
+
 ## How We Used Codex & GPT-5.6
 
 This project was built using an idea-first, Codex-driven workflow: the concept,
