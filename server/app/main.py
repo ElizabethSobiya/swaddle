@@ -32,7 +32,10 @@ app.include_router(content_router)
 app.include_router(consultations_router)
 
 
-@app.get("/")
+# Platform port scanners and uptime monitors probe with HEAD, and FastAPI does
+# not add it alongside GET the way plain Starlette routes do. Without it the
+# probe gets a 405 and Render reports the port as closed.
+@app.api_route("/", methods=["GET", "HEAD"])
 def api_index() -> dict[str, str]:
     return {
         "name": "Swaddle API",
@@ -42,7 +45,7 @@ def api_index() -> dict[str, str]:
     }
 
 
-@app.get("/api/health")
+@app.api_route("/api/health", methods=["GET", "HEAD"])
 def health_check() -> dict[str, str]:
     """Liveness: the process is up and its configuration parsed."""
     get_settings()
