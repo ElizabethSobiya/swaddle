@@ -10,6 +10,15 @@ import type {
 
 const API_URL = import.meta.env.VITE_API_URL ?? '';
 
+// Plain reads answer quickly, so they stay on a short leash.
+const QUICK_TIMEOUT_MS = 15_000;
+// The symptom check and the prescription reader both wait on a model call the
+// server already allows 25s for, and OCR on top of that. A host that sleeps
+// when idle can add another minute before any of that starts. The old shared
+// 15s budget aborted these two long before the server had given up, which read
+// to the user as the feature being broken.
+const SLOW_TIMEOUT_MS = 90_000;
+
 interface PrescriptionWire {
   id: number;
   baby_id: number;
@@ -60,19 +69,38 @@ interface ConfirmationWire {
   message: string;
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(`${API_URL}${path}`, {
-      ...init,
-      signal: init?.signal ?? AbortSignal.timeout(15_000),
-    });
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'TimeoutError') {
-      throw new Error('The server took too long to respond. Please try again.');
+const TIMED_OUT =
+  'The server did not answer in time. If this is the first thing you have done in a while, it was probably still waking up, so trying again usually works.';
+
+async function request<T>(
+  path: string,
+  init?: RequestInit,
+  timeoutMs: number = QUICK_TIMEOUT_MS,
+): Promise<T> {
+  // A host that sleeps when idle can take about a minute to wake up, which no
+  // sensible per-request budget should have to cover. Reads are safe to repeat,
+  // so a read that times out is given one patient second attempt. Writes are
+  // never repeated: the first one may already have reached the server and been
+  // billed for, so they rely on their own longer budget instead.
+  const repeatable = (init?.method ?? 'GET') === 'GET' && !init?.signal;
+  const budgets = repeatable ? [timeoutMs, SLOW_TIMEOUT_MS] : [timeoutMs];
+
+  let response: Response | null = null;
+  for (const [attempt, budget] of budgets.entries()) {
+    try {
+      response = await fetch(`${API_URL}${path}`, {
+        ...init,
+        signal: init?.signal ?? AbortSignal.timeout(budget),
+      });
+      break;
+    } catch (error) {
+      const timedOut =
+        error instanceof DOMException && error.name === 'TimeoutError';
+      if (!timedOut) throw error;
+      if (attempt === budgets.length - 1) throw new Error(TIMED_OUT);
     }
-    throw error;
   }
+  if (!response) throw new Error(TIMED_OUT);
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as {
       detail?: string;
@@ -93,11 +121,19 @@ export async function checkSymptoms(
     red_flags: string[];
     alert_level: SymptomCheckResult['alertLevel'];
     disclaimer: string;
-  }>('/api/assistant/symptom-check', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ baby_id: babyId, age_months: ageMonths, symptoms }),
-  });
+  }>(
+    '/api/assistant/symptom-check',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        baby_id: babyId,
+        age_months: ageMonths,
+        symptoms,
+      }),
+    },
+    SLOW_TIMEOUT_MS,
+  );
   return {
     possibleCauses: data.possible_causes,
     homeCare: data.home_care,
@@ -114,10 +150,14 @@ export async function extractPrescription(
   const form = new FormData();
   form.append('baby_id', String(babyId));
   form.append('file', file);
-  const d = await request<PrescriptionWire>('/api/prescriptions/extract', {
-    method: 'POST',
-    body: form,
-  });
+  const d = await request<PrescriptionWire>(
+    '/api/prescriptions/extract',
+    {
+      method: 'POST',
+      body: form,
+    },
+    SLOW_TIMEOUT_MS,
+  );
   return {
     id: d.id,
     babyId: d.baby_id,
