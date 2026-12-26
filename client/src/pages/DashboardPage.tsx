@@ -1,33 +1,55 @@
+import {
+  CalendarClock,
+  FileText,
+  HeartPulse,
+  type LucideIcon,
+} from 'lucide-react';
+
 import type { BabyProfile } from '@swaddle/types';
-import type { PageName } from '../components/AppShell';
-import { PageHeader } from '../components/UI';
+
+import type { PageName } from '@/components/AppShell';
+import { Callout, HelpPanel } from '@/components/Guide';
+import { SleepingBabyScene } from '@/components/illustrations';
+import { PageHeader } from '@/components/UI';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
 
 const actions: {
   page: PageName;
   title: string;
   copy: string;
-  color: string;
+  Icon: LucideIcon;
+  tint: string;
 }[] = [
   {
     page: 'Symptom Check',
-    title: 'Check symptoms',
-    copy: 'Get careful, non-diagnostic guidance',
-    color: 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300',
+    title: 'Something feels off',
+    copy: 'Describe it out loud or type it, and see what to watch for and when to call a doctor.',
+    Icon: HeartPulse,
+    tint: 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300',
   },
   {
     page: 'Prescriptions',
-    title: 'Scan prescription',
-    copy: 'Extract text for professional review',
-    color:
-      'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
+    title: 'Read a prescription',
+    copy: 'Photograph the paper slip and get the medicine names typed out for a pharmacist to confirm.',
+    Icon: FileText,
+    tint: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
   },
   {
     page: 'Consult',
-    title: 'Book a consult',
-    copy: 'Choose an available pediatrician slot',
-    color: 'bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300',
+    title: 'Talk to a pediatrician',
+    copy: 'Pick a time that works around naps and feeds.',
+    Icon: CalendarClock,
+    tint: 'bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300',
   },
 ];
+
+function greeting(hour: number) {
+  if (hour < 5) return 'Still up';
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
 
 export function DashboardPage({
   baby,
@@ -41,52 +63,92 @@ export function DashboardPage({
   return (
     <>
       <PageHeader
-        eyebrow="Today’s care overview"
-        title={`Good morning, ${baby.name}’s family`}
+        eyebrow="Your home screen"
+        title={`${greeting(new Date().getHours())}, ${baby.name}’s family`}
       >
-        A calm place for everyday care, learning, and trusted next steps.
+        Three things you can do right now. Nothing here replaces your doctor,
+        and we say so clearly wherever it matters.
       </PageHeader>
-      <section className="overflow-hidden rounded-[2rem] bg-gradient-to-br from-teal-700 to-teal-500 p-7 text-white shadow-lg shadow-teal-900/10 sm:flex sm:items-center sm:justify-between sm:p-9 dark:from-teal-800 dark:to-teal-600 dark:shadow-black/40">
-        <div>
-          <p className="text-sm font-semibold text-teal-100">Baby profile</p>
-          <h2 className="font-display mt-2 text-4xl font-bold">{baby.name}</h2>
-          <p className="mt-2 text-teal-50 capitalize">
-            {baby.sex} · Born {new Date(baby.birthDate).toLocaleDateString()}
-          </p>
-        </div>
-        <div className="mt-6 rounded-3xl bg-white/15 p-5 backdrop-blur sm:mt-0 sm:text-right">
-          <p className="text-sm text-teal-100">Current age</p>
-          <p className="font-display text-3xl font-bold">{ageMonths} months</p>
-          <p className="text-xs text-teal-100">
-            Content and products adapt to this age
-          </p>
-        </div>
-      </section>
-      <h2 className="font-display mb-4 mt-9 text-xl font-bold">
-        What would you like to do?
+
+      <Card className="overflow-hidden border-0 bg-primary text-primary-foreground">
+        <CardContent className="flex flex-wrap items-center justify-between gap-6 p-7 sm:p-9">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold opacity-90">Caring for</p>
+            <h2 className="mt-1 font-display text-4xl font-bold">
+              {baby.name}
+            </h2>
+            <p className="mt-2 capitalize opacity-90">
+              {baby.sex}, born {new Date(baby.birthDate).toLocaleDateString()}
+            </p>
+            <Badge
+              variant="secondary"
+              className="mt-4 bg-primary-foreground/15 text-primary-foreground hover:bg-primary-foreground/15"
+            >
+              {ageMonths} months old
+            </Badge>
+          </div>
+          <SleepingBabyScene className="w-44 shrink-0 text-primary-foreground sm:w-52" />
+        </CardContent>
+      </Card>
+
+      <h2 className="mb-4 mt-9 font-display text-xl font-bold">
+        What do you need?
       </h2>
       <div className="grid gap-4 md:grid-cols-3">
-        {actions.map((action) => (
-          <button
-            key={action.page}
-            onClick={() => onNavigate(action.page)}
-            className="rounded-3xl border border-stone-200 bg-white p-6 text-left shadow-sm transition hover:-translate-y-1 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700 dark:hover:shadow-black/40"
+        {actions.map(({ page, title, copy, Icon, tint }) => (
+          <Card
+            key={page}
+            role="button"
+            tabIndex={0}
+            onClick={() => onNavigate(page)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                onNavigate(page);
+              }
+            }}
+            className="cursor-pointer transition hover:-translate-y-1 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <span
-              className={`inline-block rounded-xl px-3 py-1 text-xs font-bold ${action.color}`}
-            >
-              {action.page}
-            </span>
-            <h3 className="mt-5 text-lg font-bold">{action.title}</h3>
-            <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-              {action.copy}
-            </p>
-            <span className="mt-5 block text-teal-600 dark:text-teal-400">
-              Explore →
-            </span>
-          </button>
+            <CardContent className="p-6">
+              <span
+                className={`grid h-11 w-11 place-items-center rounded-md ${tint}`}
+              >
+                <Icon aria-hidden="true" className="h-6 w-6" />
+              </span>
+              <h3 className="mt-5 text-lg font-bold">{title}</h3>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                {copy}
+              </p>
+            </CardContent>
+          </Card>
         ))}
       </div>
+
+      <Callout
+        tone="safety"
+        title="If you are worried right now"
+        className="mt-8"
+      >
+        Trust yourself and call your doctor or emergency services. A baby under
+        three months with a fever, trouble breathing, or who is hard to wake
+        needs a person, not an app.
+      </Callout>
+
+      <HelpPanel
+        question="First time here? Here is how it fits together"
+        className="mt-4"
+      >
+        <p>
+          Pick the baby at the top of the screen first. The shop and the play
+          library then only show things that suit that age, and the symptom
+          check sends the age along so the advice matches.
+        </p>
+        <p className="mt-3">
+          Anything written by AI carries a note saying so. The prescription
+          reader never tells you a dose, it only types out what the paper says
+          so a pharmacist can check it.
+        </p>
+      </HelpPanel>
     </>
   );
 }

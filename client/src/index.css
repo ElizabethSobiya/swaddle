@@ -4,39 +4,118 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  font-family: 'DM Sans', system-ui, sans-serif;
-  /* Overridden inline by the theme boot script; this is the no-JS fallback. */
-  color-scheme: light;
-  font-synthesis: none;
+/* shadcn/ui token names mapped onto the palette this app already used, so the
+   primitives inherit the teal and stone look instead of shadcn's defaults. */
+@layer base {
+  :root {
+    --background: 60 9% 98%;
+    --foreground: 217 33% 17%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 217 33% 17%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 217 33% 17%;
+
+    --primary: 175 84% 32%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 60 5% 96%;
+    --secondary-foreground: 217 33% 17%;
+
+    --muted: 60 5% 96%;
+    --muted-foreground: 215 16% 47%;
+
+    --accent: 166 76% 97%;
+    --accent-foreground: 175 77% 26%;
+
+    --destructive: 347 77% 50%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 20 6% 90%;
+    --input: 20 6% 90%;
+    --ring: 173 80% 40%;
+
+    --radius: 1rem;
+
+    font-family: 'DM Sans', system-ui, sans-serif;
+    /* Overridden inline by the theme boot script; this is the no-JS fallback. */
+    color-scheme: light;
+    font-synthesis: none;
+  }
+
+  :root.dark {
+    --background: 229 84% 5%;
+    --foreground: 214 32% 91%;
+
+    --card: 222 47% 11%;
+    --card-foreground: 214 32% 91%;
+
+    --popover: 222 47% 11%;
+    --popover-foreground: 214 32% 91%;
+
+    --primary: 173 80% 40%;
+    --primary-foreground: 229 84% 5%;
+
+    --secondary: 217 33% 17%;
+    --secondary-foreground: 214 32% 91%;
+
+    --muted: 217 33% 17%;
+    --muted-foreground: 215 20% 65%;
+
+    --accent: 178 84% 10%;
+    --accent-foreground: 171 77% 64%;
+
+    --destructive: 350 89% 60%;
+    --destructive-foreground: 229 84% 5%;
+
+    --border: 217 33% 17%;
+    --input: 217 33% 17%;
+    --ring: 172 66% 50%;
+
+    color-scheme: dark;
+  }
+
+  * {
+    border-color: hsl(var(--border));
+  }
+
+  body {
+    margin: 0;
+    min-width: 320px;
+    min-height: 100vh;
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    transition: background-color 150ms ease;
+  }
+
+  button,
+  input,
+  textarea {
+    font: inherit;
+  }
+
+  button {
+    cursor: pointer;
+  }
 }
 
-:root.dark {
-  color-scheme: dark;
+/* Parents often use this one-handed while holding a baby, so every tap target
+   stays comfortably above the 44px accessibility floor on touch screens. */
+@media (pointer: coarse) {
+  button,
+  [role='button'],
+  a[href] {
+    min-height: 44px;
+  }
 }
 
-.font-display {
-  font-family: 'Fraunces', Georgia, serif;
-}
-
-body {
-  margin: 0;
-  min-width: 320px;
-  min-height: 100vh;
-  background: #fafaf9;
-  transition: background-color 150ms ease;
-}
-
-:root.dark body {
-  /* Matches slate-950, the dark page background used by AppShell. */
-  background: #020617;
-}
-
-button,
-input,
-textarea {
-  font: inherit;
-}
-button {
-  cursor: pointer;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

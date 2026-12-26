@@ -30,4 +30,13 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // shadcn/ui generates each primitive with its cva variants exported beside
+    // the component. Splitting them would make `shadcn add` updates conflict,
+    // so the fast-refresh rule is relaxed for the generated folder only.
+    files: ['src/components/ui/**/*.tsx'],
+    rules: {
+      'react-refresh/only-export-components': 'off',
+    },
+  },
 );
